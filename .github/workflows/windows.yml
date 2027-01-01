@@ -37,8 +37,13 @@ jobs:
           }
           if ((Get-ItemProperty 'HKCU:\Software\Classes\.md').'(default)' -ne 'MarkFlow.Markdown') { throw '.md 연결이 없습니다.' }
       - name: 설치한 프로그램 검사
-        id: test
-        run: npm run test:desktop
+        shell: pwsh
+        run: |
+          # 관리자 권한으로 도는 CI에서는 WebView2가 환경 변수를 무시해서 정책으로 디버깅 포트를 연다.
+          $policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $policy -Force | Out-Null
+          Set-ItemProperty $policy 'markflow.exe' '--remote-debugging-port=9333'
+          npm run test:desktop
       - name: 제거
         shell: pwsh
         run: |
