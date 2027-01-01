@@ -1,8 +1,9 @@
 import './document.css';
 import './app.css';
+import { desktop } from './desktop.ts';
 import documentCss from './document.css?inline';
 import { buildHtmlDocument } from './export.ts';
-import { encodeMarkdown, readMarkdownFile, safeFileName, stripExtension, type OpenedFile } from './files.ts';
+import { encodeMarkdown, openedFile, readMarkdownFile, safeFileName, stripExtension, type OpenedFile } from './files.ts';
 import { renderMarkdown, type Rendered } from './markdown.ts';
 import sample from './sample.md?raw';
 
@@ -38,6 +39,7 @@ let renderedText = '';
 // ── 문서 상태 ──────────────────────────────────────────────
 
 const isDirty = () => editor.value !== savedText;
+const hasUnsavedWork = () => isDirty() && editor.value !== '';
 
 const documentName = () =>
   source ? stripExtension(source.name) : rendered.heading || '제목 없는 문서';
@@ -45,6 +47,7 @@ const documentName = () =>
 function refreshChrome(): void {
   const text = editor.value;
   const empty = text.trim() === '';
+  desktop?.setDirty(hasUnsavedWork());
   nameLabel.textContent = source?.name ?? documentName();
   nameLabel.title = nameLabel.textContent;
   document.title = `${documentName()} - MarkFlow`;
@@ -76,6 +79,7 @@ function render(): void {
 }
 
 editor.addEventListener('input', () => {
+  desktop?.setDirty(hasUnsavedWork());
   // 짧은 문서는 거의 즉시, 긴 문서는 입력이 밀리지 않을 만큼 간격을 둔다.
   clearTimeout(timer);
   timer = window.setTimeout(render, Math.min(400, Math.max(16, lastRenderMs * 2)));
@@ -145,9 +149,10 @@ function notify(message: string, duration = 2400): void {
 }
 const notifyError = (message: string) => notify(message, 7000);
 
-function confirmReplace(): Promise<boolean> {
-  if (!isDirty() || editor.value === '') return Promise.resolve(true);
+function confirmDiscard(action = '열기'): Promise<boolean> {
+  if (!hasUnsavedWork()) return Promise.resolve(true);
   if (confirmDialog.open) return Promise.resolve(false);
+  $('confirm-ok').textContent = `저장하지 않고 ${action}`;
   confirmDialog.returnValue = 'cancel';
   confirmDialog.showModal();
   return new Promise((resolve) => {
@@ -156,7 +161,10 @@ function confirmReplace(): Promise<boolean> {
 }
 
 window.addEventListener('beforeunload', (event) => {
-  if (isDirty() && editor.value !== '') event.preventDefault();
+  if (hasUnsavedWork()) event.preventDefault();
+});
+desktop?.onClose(async () => {
+  if (await confirmDiscard('닫기')) desktop?.close();
 });
 
 // ── 열기 ───────────────────────────────────────────────────
@@ -171,23 +179,25 @@ function load(text: string, opened: OpenedFile | null): void {
   editor.scrollTop = previewPane.scrollTop = 0;
 }
 
-async function openFile(file: File): Promise<void> {
+async function open(reading: Promise<OpenedFile | null>): Promise<void> {
   try {
-    const opened = await readMarkdownFile(file);
-    if (await confirmReplace()) load(opened.text, opened);
+    const opened = await reading;
+    if (opened && (await confirmDiscard())) load(opened.text, opened);
   } catch (error) {
     notifyError(error instanceof Error ? error.message : '파일을 열지 못했습니다.');
   }
 }
 
-$('open').addEventListener('click', () => fileInput.click());
+const pickFile = () => (desktop ? void open(desktop.openFile()) : fileInput.click());
+
+$('open').addEventListener('click', pickFile);
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0];
   fileInput.value = '';
-  if (file) void openFile(file);
+  if (file) void open(readMarkdownFile(file));
 });
 exampleButton.addEventListener('click', async () => {
-  if (!(await confirmReplace())) return;
+  if (!(await confirmDiscard())) return;
   load(sample, null);
   editor.focus({ preventScroll: true });
 });
@@ -208,7 +218,7 @@ window.addEventListener('drop', (event) => {
   const files = event.dataTransfer?.files;
   if (!files?.length) return;
   if (files.length > 1) return notifyError('파일은 한 번에 하나만 열 수 있습니다.');
-  void openFile(files[0]!);
+  void open(readMarkdownFile(files[0]!));
 });
 
 // ── 내보내기 ───────────────────────────────────────────────
@@ -232,22 +242,44 @@ async function copyHtml(): Promise<void> {
   }
 }
 
-function saveMarkdown(): void {
+async function saveMarkdown(saveAs = false): Promise<void> {
   render();
   const text = editor.value;
   const extension = source?.name.match(/\.[^.]+$/)?.[0] ?? '.md';
   const fileName = safeFileName(documentName()) + extension;
-  download(fileName, 'text/markdown', encodeMarkdown(text, source));
+  const content = encodeMarkdown(text, source);
+  if (desktop) {
+    try {
+      const saved = await desktop.save(fileName, content, saveAs ? undefined : source?.id);
+      if (!saved) return;
+      source = { ...openedFile(saved.name, content), id: saved.id };
+      notify(`${saved.name} 파일에 저장했습니다.`);
+    } catch (error) {
+      return notifyError((error as Error).message);
+    }
+  } else {
+    download(fileName, 'text/markdown', content);
+    notify(`${fileName} 파일로 저장합니다.`);
+  }
   savedText = text;
   refreshChrome();
-  notify(`${fileName} 파일로 저장합니다.`);
 }
 
-function saveHtml(): void {
+async function saveHtml(): Promise<void> {
   render();
   const fileName = `${safeFileName(documentName())}.html`;
   const title = rendered.heading || documentName();
-  download(fileName, 'text/html', buildHtmlDocument(title, rendered.html, documentCss));
+  const content = buildHtmlDocument(title, rendered.html, documentCss);
+  if (desktop) {
+    try {
+      const saved = await desktop.save(fileName, content);
+      if (saved) notify(`${saved.name} 파일에 저장했습니다.`);
+    } catch (error) {
+      notifyError((error as Error).message);
+    }
+    return;
+  }
+  download(fileName, 'text/html', content);
   notify(`${fileName} 파일로 저장합니다.`);
 }
 
@@ -260,8 +292,9 @@ window.addEventListener('afterprint', refreshChrome);
 
 const actions: Record<string, () => void> = {
   print: () => window.print(),
-  html: saveHtml,
-  markdown: saveMarkdown,
+  html: () => void saveHtml(),
+  markdown: () => void saveMarkdown(),
+  'save-as': () => void saveMarkdown(true),
   copy: () => void copyHtml(),
 };
 
@@ -302,14 +335,15 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 document.addEventListener('keydown', (event) => {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || confirmDialog.open) return;
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || confirmDialog.open) return;
   const key = event.key.toLowerCase();
+  if (event.shiftKey && !(desktop && key === 's')) return;
   if (key === 's') {
     event.preventDefault();
-    if (editor.value.trim()) saveMarkdown();
+    if (!event.repeat && editor.value.trim()) void saveMarkdown(event.shiftKey);
   } else if (key === 'o') {
     event.preventDefault();
-    fileInput.click();
+    if (!event.repeat) pickFile();
   }
 });
 
@@ -338,3 +372,8 @@ themeSelect.addEventListener('change', () => {
 applyMode();
 render();
 editor.focus({ preventScroll: true });
+
+if (desktop) {
+  $('save-as').hidden = false;
+  void open(desktop.startupFile());
+}

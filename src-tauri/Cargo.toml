@@ -1,0 +1,23 @@
+[package]
+name = "markflow"
+# 앱 버전은 package.json에서 가져온다(tauri.conf.json의 version).
+version = "0.0.0"
+description = "MarkFlow"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

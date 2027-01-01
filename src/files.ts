@@ -5,7 +5,16 @@ export interface OpenedFile {
   /** 디코딩한 원본. 편집하지 않았으면 이대로 저장한다. */
   original: string;
   eol: '\n' | '\r\n';
+  /** Windows 설치판에서 덮어쓸 파일의 번호. */
+  id?: number;
 }
+
+export const OPEN_ERRORS = {
+  type: '.md, .markdown, .txt 파일만 열 수 있습니다.',
+  size: '10MB보다 큰 파일은 열 수 없습니다.',
+  read: '파일을 읽지 못했습니다. 파일이 이동되었거나 접근 권한이 없는지 확인해 주세요.',
+  encoding: 'UTF-8 형식이 아닌 파일입니다. 메모장에서 인코딩을 UTF-8로 바꿔 저장한 뒤 다시 열어 주세요.',
+};
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -14,14 +23,14 @@ export const normalizeEol = (text: string) => text.replace(/\r\n?/g, '\n');
 /** 실패하면 사용자에게 그대로 보여 줄 한국어 메시지를 담은 Error를 던진다. */
 export async function readMarkdownFile(file: File): Promise<OpenedFile> {
   if (!/\.(?:md|markdown|txt)$/i.test(file.name)) {
-    throw new Error('.md, .markdown, .txt 파일만 열 수 있습니다.');
+    throw new Error(OPEN_ERRORS.type);
   }
-  if (file.size > MAX_BYTES) throw new Error('10MB보다 큰 파일은 열 수 없습니다.');
+  if (file.size > MAX_BYTES) throw new Error(OPEN_ERRORS.size);
   let bytes: ArrayBuffer;
   try {
     bytes = await file.arrayBuffer();
   } catch {
-    throw new Error('파일을 읽지 못했습니다. 파일이 이동되었거나 접근 권한이 없는지 확인해 주세요.');
+    throw new Error(OPEN_ERRORS.read);
   }
   return decodeMarkdown(file.name, bytes);
 }
@@ -31,8 +40,12 @@ export function decodeMarkdown(name: string, bytes: ArrayBuffer | Uint8Array): O
   try {
     original = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
-    throw new Error('UTF-8 형식이 아닌 파일입니다. 메모장에서 인코딩을 UTF-8로 바꿔 저장한 뒤 다시 열어 주세요.');
+    throw new Error(OPEN_ERRORS.encoding);
   }
+  return openedFile(name, original);
+}
+
+export function openedFile(name: string, original: string): OpenedFile {
   return {
     name,
     original,

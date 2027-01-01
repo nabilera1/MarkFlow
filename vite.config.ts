@@ -9,7 +9,7 @@ const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).di
  * 그 두 블록만 허용하는 CSP를 붙인다. connect-src가 없으므로 default-src 'none'이
  * 모든 네트워크 전송을 막는다.
  */
-function singleFile(): Plugin {
+function singleFile(desktop: boolean): Plugin {
   return {
     name: 'markflow-single-file',
     apply: 'build',
@@ -34,6 +34,8 @@ function singleFile(): Plugin {
         `script-src ${sha256(script)}`,
         `style-src ${sha256(style)}`,
         'img-src data:',
+        // 설치판의 화면과 프로그램 본체가 주고받는 통로. 인터넷 주소가 아니다.
+        ...(desktop ? ['connect-src ipc: http://ipc.localhost'] : []),
         "base-uri 'none'",
         "form-action 'none'",
       ].join('; ');
@@ -46,9 +48,9 @@ function singleFile(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [singleFile()],
+  plugins: [singleFile(mode === 'desktop')],
   build: { target: 'es2022', modulePreload: false, cssCodeSplit: false, assetsInlineLimit: Infinity },
   test: { environment: 'jsdom', include: ['tests/unit/**/*.test.ts'] },
-});
+}));

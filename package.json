@@ -1,6 +1,6 @@
 {
   "name": "markflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "기기 안에서만 동작하는 한국어 마크다운 변환기",
   "type": "module",
@@ -12,8 +12,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build",
+    "build:desktop": "vite build --mode desktop --outDir dist-desktop && node scripts/desktop-notices.ts",
+    "installer": "tauri build",
     "package": "node scripts/package.ts",
     "test:e2e": "playwright test",
+    "test:desktop": "playwright test -c playwright.desktop.config.ts",
     "check": "npm run typecheck && npm test && npm run build && npm run package && npm run test:e2e"
   },
   "dependencies": {
@@ -22,6 +25,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "fflate": "^0.8.4",
