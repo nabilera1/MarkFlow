@@ -195,7 +195,8 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // 링크는 on_new_window에서만 연다. 플러그인의 클릭 처리는 화면에 열기 권한을 줘야 해서 끈다.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .manage(Files::default())
         .manage(Dirty::default())
         .invoke_handler(tauri::generate_handler![

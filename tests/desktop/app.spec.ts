@@ -132,7 +132,10 @@ test('링크를 눌러도 편집 중인 화면을 벗어나지 않고, HTML을 �
   const { stdout } = await run('pwsh', ['-NoProfile', '-Command', 'Get-Clipboard -Raw']);
   expect(stdout).toContain('href="https://example.com/"');
   await app.page.locator('#preview a').click();
-  await app.page.waitForTimeout(1000);
+  await expect.poll(async () => {
+    const { stdout } = await run('pwsh', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object -ExpandProperty CommandLine']);
+    return stdout.split('\n').some((line) => !line.includes('pwsh') && line.includes('https://example.com/'));
+  }, { timeout: 20_000 }).toBe(true);
   expect(app.page.context().pages()).toHaveLength(1);
   await expect(editor(app.page)).toHaveValue('[링크](https://example.com/)');
 });
@@ -140,7 +143,8 @@ test('링크를 눌러도 편집 중인 화면을 벗어나지 않고, HTML을 �
 test('인쇄 창이 열린다', async ({ launch }, info) => {
   const app = await launch();
   await app.page.getByRole('button', { name: '예제 열기' }).click();
-  await menu(app.page, '인쇄');
+  // 인쇄 창이 떠 있는 동안에는 화면이 멈추므로 클릭이 끝나기를 기다리지 않는다.
+  void menu(app.page, '인쇄').catch(() => {});
   await app.page.waitForTimeout(4000);
   const shot = info.outputPath('print.png');
   await run('pwsh', ['-NoProfile', '-Command',

@@ -1,30 +1,71 @@
 # Windows의 열기/저장 창에 파일 경로를 넣고 확인을 누른다. Path가 비어 있으면 취소한다.
 param([int]$ProcessId, [string]$Path)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$ui = [System.Windows.Automation.AutomationElement]
-$scope = [System.Windows.Automation.TreeScope]
-function Condition($property, $value) { New-Object System.Windows.Automation.PropertyCondition($property, $value) }
-function Find($root, $condition) {
-  for ($i = 0; $i -lt 100; $i++) {
-    $found = $root.FindFirst($scope::Descendants, $condition)
-    if ($found) { return $found }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Win {
+  delegate bool Each(IntPtr window, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr data);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr window);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, StringBuilder l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, string l);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+  static bool Is(IntPtr window, string name) {
+    var text = new StringBuilder(64);
+    GetClassName(window, text, 64);
+    return text.ToString() == name && IsWindowVisible(window);
+  }
+  public static IntPtr Dialog(int process) {
+    var found = IntPtr.Zero;
+    EnumWindows((window, _) => {
+      int owner;
+      GetWindowThreadProcessId(window, out owner);
+      if (owner == process && Is(window, "#32770")) found = window;
+      return found == IntPtr.Zero;
+    }, IntPtr.Zero);
+    return found;
+  }
+  // 1001은 저장 창, 1148은 열기 창의 파일 이름 칸
+  public static IntPtr NameBox(IntPtr dialog) {
+    var found = IntPtr.Zero;
+    EnumChildWindows(dialog, (window, _) => {
+      int id = GetDlgCtrlID(window);
+      if (Is(window, "Edit") && (id == 1001 || id == 1148)) found = window;
+      return found == IntPtr.Zero;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static string Get(IntPtr box) {
+    var text = new StringBuilder(1024);
+    SendMessage(box, 0x000D, (IntPtr)1024, text);
+    return text.ToString();
+  }
+  public static void Set(IntPtr box, string text) { SendMessage(box, 0x000C, IntPtr.Zero, text); }
+  public static void Press(IntPtr dialog, int button) { PostMessage(dialog, 0x0111, (IntPtr)button, IntPtr.Zero); }
+}
+'@
+function Wait($name, $find) {
+  for ($i = 0; $i -lt 150; $i++) {
+    $found = & $find
+    if ($found -ne [IntPtr]::Zero) { return $found }
     Start-Sleep -Milliseconds 100
   }
-  throw '창의 요소를 찾지 못했습니다.'
+  throw "$name 을(를) 찾지 못했습니다."
 }
-$app = $ui::RootElement.FindFirst($scope::Children, (Condition $ui::ProcessIdProperty $ProcessId))
-$dialog = Find $app (Condition $ui::ClassNameProperty '#32770')
-$button = '2'
+$dialog = Wait '열기/저장 창' { [Win]::Dialog($ProcessId) }
+$box = Wait '파일 이름 칸' { [Win]::NameBox($dialog) }
+Start-Sleep -Milliseconds 500
 if ($Path) {
-  $button = '1'
-  $isEdit = Condition $ui::ControlTypeProperty ([System.Windows.Automation.ControlType]::Edit)
-  # 1001은 저장 창, 1148은 열기 창의 파일 이름 칸
-  $isName = New-Object System.Windows.Automation.OrCondition((Condition $ui::AutomationIdProperty '1001'), (Condition $ui::AutomationIdProperty '1148'))
-  $edit = Find $dialog (New-Object System.Windows.Automation.AndCondition($isEdit, $isName))
-  Write-Output $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-  $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Path)
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  Write-Output ([Win]::Get($box))
+  [Win]::Set($box, $Path)
+  [Win]::Press($dialog, 1)
+} else {
+  [Win]::Press($dialog, 2)
 }
-$isButton = Condition $ui::ClassNameProperty 'Button'
-$ok = Find $dialog (New-Object System.Windows.Automation.AndCondition($isButton, (Condition $ui::AutomationIdProperty $button)))
-$ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
