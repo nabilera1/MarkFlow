@@ -2,11 +2,12 @@ name: Windows 설치 파일
 
 on:
   push:
-    branches: [main, claude/project-thread-drq4ja]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   installer:
@@ -53,13 +54,34 @@ jobs:
           foreach ($path in "$app\markflow.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MarkFlow.lnk", 'HKCU:\Software\Classes\MarkFlow.Markdown') {
             if (Test-Path $path) { throw "남아 있음: $path" }
           }
-      - name: 초안 릴리스(임시)
-        if: always()
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          Compress-Archive test-results results.zip -ErrorAction SilentlyContinue
-          gh release delete dev-check --yes 2>$null
-          $files = @(Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe, results.zip -ErrorAction SilentlyContinue)
-          gh release create dev-check --draft --title dev-check --notes check $files
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-test-results
+          path: test-results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MarkFlow-setup
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+
+  # 새 버전이면 릴리스 초안을 만든다. 공개는 사람이 한다.
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: MarkFlow-setup
+      - run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if [ -n "$(gh release list --limit 100 --json tagName --jq ".[] | select(.tagName == \"$tag\") | .tagName")" ]; then
+            echo "$tag 릴리스가 이미 있습니다."
+            exit 0
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "MarkFlow $tag" --notes "Windows 설치 파일입니다. 설치 방법은 [사용 설명서](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/사용설명서.md)를 보세요." *-setup.exe
