@@ -1,0 +1,59 @@
+/* 미리보기, 저장한 HTML, 인쇄가 함께 쓰는 문서 모양 */
+.markdown-body {
+  --doc-text: #1d1d1f;
+  --doc-muted: #62626a;
+  --doc-line: #d9d9de;
+  --doc-fill: #f5f5f7;
+  --doc-link: #a34300;
+  --doc-check: #ffffff;
+  color: var(--doc-text);
+  font: 400 16px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child { margin-bottom: 0; }
+.markdown-body :is(h1, h2, h3, h4, h5, h6) { margin: 1.8em 0 0.6em; font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; text-wrap: balance; }
+.markdown-body h1 { font-size: 2em; margin-top: 1.4em; }
+.markdown-body h2 { font-size: 1.5em; }
+.markdown-body h3 { font-size: 1.22em; }
+.markdown-body h4 { font-size: 1.05em; }
+.markdown-body :is(h5, h6) { font-size: 1em; color: var(--doc-muted); }
+.markdown-body :is(p, ul, ol, blockquote, pre, .table-wrap) { margin: 0 0 1.1em; }
+.markdown-body :is(ul, ol) { padding-left: 1.6em; }
+.markdown-body li { margin: 0.25em 0; }
+.markdown-body li > :is(ul, ol) { margin: 0.25em 0; }
+.markdown-body li::marker { color: var(--doc-muted); }
+.markdown-body li:has(> input, > p:first-child > input) { list-style: none; }
+.markdown-body li input { appearance: none; position: relative; box-sizing: border-box; width: 1.05em; height: 1.05em; margin: 0 0.5em 0 -1.55em; border: 1.5px solid var(--doc-muted); border-radius: 0.25em; vertical-align: -0.16em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.markdown-body li input:checked { border-color: var(--doc-link); background: var(--doc-link); }
+.markdown-body li input:checked::before { content: ""; position: absolute; inset: 0.1em; background: var(--doc-check); clip-path: polygon(14% 46%, 2% 60%, 38% 92%, 98% 20%, 84% 8%, 36% 66%); }
+.markdown-body a { color: var(--doc-link); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+.markdown-body blockquote { padding-left: 1.1em; border-left: 3px solid var(--doc-line); color: var(--doc-muted); }
+.markdown-body blockquote > :last-child { margin-bottom: 0; }
+.markdown-body hr { height: 1px; margin: 2.2em 0; border: 0; background: var(--doc-line); }
+.markdown-body :is(code, pre) { font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "D2Coding", "DejaVu Sans Mono", "Malgun Gothic", "Noto Sans CJK KR", monospace; }
+.markdown-body code { padding: 0.15em 0.35em; border-radius: 4px; background: var(--doc-fill); font-size: 0.88em; overflow-wrap: anywhere; }
+.markdown-body pre { padding: 1em 1.15em; border-radius: 8px; background: var(--doc-fill); font-size: 0.875em; line-height: 1.6; overflow-x: auto; tab-size: 4; }
+.markdown-body pre code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; word-break: normal; }
+.markdown-body .table-wrap { overflow-x: auto; }
+.markdown-body table { border-collapse: collapse; min-width: 50%; font-size: 0.94em; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.markdown-body :is(th, td) { padding: 0.55em 0.9em; border-bottom: 1px solid var(--doc-line); text-align: left; vertical-align: top; }
+.markdown-body :is(th, td)[align="center"] { text-align: center; }
+.markdown-body :is(th, td)[align="right"] { text-align: right; }
+.markdown-body th { border-bottom: 2px solid var(--doc-line); font-weight: 600; white-space: nowrap; }
+.markdown-body .image-alt { color: var(--doc-muted); }
+
+@page { size: A4; margin: 20mm 18mm; }
+@media print {
+  .markdown-body { font-size: 10.5pt; line-height: 1.65; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .markdown-body :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .markdown-body :is(p, li, blockquote) { orphans: 3; widows: 3; }
+  .markdown-body pre { overflow: visible; }
+  .markdown-body pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .markdown-body .table-wrap { overflow: visible; }
+  .markdown-body table { width: 100%; }
+  .markdown-body :is(th, td) { min-width: 3.2em; padding-inline: 0.6em; box-sizing: content-box; white-space: normal; overflow-wrap: anywhere; }
+  .markdown-body thead { display: table-header-group; }
+  .markdown-body tr { break-inside: avoid; }
+}
