@@ -2,7 +2,7 @@ name: Windows 설치 파일
 
 on:
   push:
-    branches: [main, claude/project-thread-drq4ja]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

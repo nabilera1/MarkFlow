@@ -1,0 +1,40 @@
+name: 임시 진단
+on:
+  push:
+    branches: [claude/project-thread-drq4ja]
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: 설치
+        shell: pwsh
+        run: |
+          gh release download dev-check --pattern '*setup.exe'
+          Start-Process (Get-Item *-setup.exe) '/S' -Wait
+          New-Item -ItemType Directory diag
+          whoami /groups | Select-String 'Mandatory' | Out-File diag/info.txt
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9333'
+          $p = Start-Process "$env:LOCALAPPDATA\MarkFlow\markflow.exe" -PassThru
+          Start-Sleep 10
+          "exited=$($p.HasExited) code=$($p.ExitCode) title=$((Get-Process -Id $p.Id -ErrorAction SilentlyContinue).MainWindowTitle)" | Out-File diag/info.txt -Append
+          Get-CimInstance Win32_Process -Filter "name='msedgewebview2.exe'" | Select-Object CommandLine | Format-List | Out-String -Width 4000 | Out-File diag/info.txt -Append
+          Get-NetTCPConnection -State Listen | Where-Object LocalPort -eq 9333 | Out-String | Out-File diag/info.txt -Append
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/diag/shot.png")
+          Stop-Process $p
+          Start-Sleep 3
+          exit 0
+      - run: npm run test:desktop
+      - if: always()
+        shell: pwsh
+        run: |
+          Copy-Item test-results diag -Recurse -ErrorAction SilentlyContinue
+          Compress-Archive diag diag.zip
+          gh release upload dev-check diag.zip --clobber
