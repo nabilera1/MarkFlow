@@ -39,7 +39,7 @@ npm run check      # 타입 검사, 단위 테스트, 빌드, 묶음 만들기, 
 1. 이 소스를 저장소의 `main` 브랜치에 올립니다.
 2. 저장소 **Settings > Pages > Build and deployment**에서 Source를 **GitHub Actions**로 선택합니다.
 3. **Actions > 테스트와 배포**를 실행하거나 `main`에 새로 올립니다. 테스트를 모두 통과해야 배포됩니다.
-4. `https://<사용자>.github.io/<저장소>/`에서 확인합니다. Windows ZIP은 실행 결과의 Artifacts에서 받습니다.
+4. `https://nabilera1.github.io/MarkFlow/`에서 확인합니다. Windows ZIP은 실행 결과의 Artifacts에서 받습니다.
 
 비공개 저장소에서 Pages를 쓰려면 유료 GitHub 요금제가 필요할 수 있습니다.
 
@@ -58,3 +58,7 @@ npm run check      # 타입 검사, 단위 테스트, 빌드, 묶음 만들기, 
 ## 지원하지 않는 기능
 
 설치형 EXE, HTML에서 Markdown으로 변환, DOCX, 이미지, 수식, Mermaid, 일괄 변환은 v0.1에 없습니다.
+
+## 라이선스
+
+[MIT](LICENSE). 포함된 오픈 소스의 고지는 배포 파일의 `THIRD_PARTY_NOTICES.txt`에 있습니다.

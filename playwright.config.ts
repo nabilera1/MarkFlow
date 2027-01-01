@@ -15,9 +15,9 @@ export default defineConfig({
   reporter: 'list',
   outputDir: `test-results/${channel}`,
   use: { ...(executablePath ? {} : { channel }), launchOptions: { env, executablePath }, locale: 'ko-KR', viewport: { width: 1280, height: 800 } },
-  webServer: { command: 'node tests/e2e/server.ts', url: 'http://localhost:4179/markflow/', reuseExistingServer: true },
+  webServer: { command: 'node tests/e2e/server.ts', url: 'http://localhost:4179/MarkFlow/', reuseExistingServer: true },
   projects: [
     { name: 'pc', use: { baseURL: pathToFileURL('dist/index.html').href } },
-    { name: 'web', use: { baseURL: 'http://localhost:4179/markflow/' } },
+    { name: 'web', use: { baseURL: 'http://localhost:4179/MarkFlow/' } },
   ],
 });
