@@ -3,3 +3,7 @@ dist/
 release/
 test-results/
 playwright-report/
+dist-desktop/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/THIRD_PARTY_NOTICES.txt

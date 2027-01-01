@@ -1,0 +1,60 @@
+name: Windows 설치 파일
+
+on:
+  push:
+    branches: [main, claude/project-thread-drq4ja]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: windows-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: npm ci
+      - run: npm run installer
+      - name: 설치
+        shell: pwsh
+        run: |
+          $setup = Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe
+          Start-Process $setup '/S' -Wait
+          $app = "$env:LOCALAPPDATA\MarkFlow"
+          Get-ChildItem $app | Select-Object Name, Length
+          foreach ($file in "$app\markflow.exe", "$app\uninstall.exe", "$app\THIRD_PARTY_NOTICES.txt", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MarkFlow.lnk") {
+            if (!(Test-Path $file)) { throw "없음: $file" }
+          }
+          if ((Get-ItemProperty 'HKCU:\Software\Classes\.md').'(default)' -ne 'MarkFlow.Markdown') { throw '.md 연결이 없습니다.' }
+      - name: 설치한 프로그램 검사
+        id: test
+        run: npm run test:desktop
+      - name: 제거
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\MarkFlow"
+          Start-Process "$app\uninstall.exe" '/S' -Wait
+          for ($i = 0; (Test-Path "$app\markflow.exe") -and $i -lt 30; $i++) { Start-Sleep 1 }
+          foreach ($path in "$app\markflow.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\MarkFlow.lnk", 'HKCU:\Software\Classes\MarkFlow.Markdown') {
+            if (Test-Path $path) { throw "남아 있음: $path" }
+          }
+      - name: 초안 릴리스(임시)
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive test-results results.zip -ErrorAction SilentlyContinue
+          gh release delete dev-check --yes 2>$null
+          $files = @(Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe, results.zip -ErrorAction SilentlyContinue)
+          gh release create dev-check --draft --title dev-check --notes check $files

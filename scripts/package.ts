@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { JSDOM } from 'jsdom';
+import { npmNotices } from './notices.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -11,14 +12,8 @@ Object.assign(globalThis, { window: new JSDOM('').window });
 const { renderMarkdown } = await import('../src/markdown.ts');
 const { buildHtmlDocument } = await import('../src/export.ts');
 
-const { version, dependencies } = JSON.parse(read('package.json'));
-const notices = Object.keys(dependencies)
-  .map((name) => {
-    const info = JSON.parse(read(`node_modules/${name}/package.json`));
-    const license = read(`node_modules/${name}/LICENSE`);
-    return `${name} ${info.version} (${info.license})\n${info.homepage ?? ''}\n\n${license.trim()}\n`;
-  })
-  .join(`\n${'='.repeat(72)}\n\n`);
+const { version } = JSON.parse(read('package.json'));
+const notices = npmNotices();
 const guide = renderMarkdown(read('docs/사용설명서.md'));
 const guideHtml = buildHtmlDocument(guide.heading, guide.html, read('src/document.css'));
 
