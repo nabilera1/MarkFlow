@@ -46,7 +46,13 @@ public static class Win {
     SendMessage(box, 0x000D, (IntPtr)1024, text);
     return text.ToString();
   }
-  public static void Set(IntPtr box, string text) { SendMessage(box, 0x000C, IntPtr.Zero, text); }
+  // 직접 친 것처럼 전체를 선택하고 바꿔야 저장 창이 바뀐 이름을 알아챈다.
+  public static void Set(IntPtr box, string text) {
+    PostMessage(box, 0x00B1, IntPtr.Zero, (IntPtr)(-1));
+    System.Threading.Thread.Sleep(200);
+    SendMessage(box, 0x00C2, (IntPtr)1, text);
+    System.Threading.Thread.Sleep(200);
+  }
   public static void Press(IntPtr dialog, int button) { PostMessage(dialog, 0x0111, (IntPtr)button, IntPtr.Zero); }
 }
 '@
